@@ -45,6 +45,7 @@ function invocation(id: string) {
     __typename: "BazelInvocation",
     id,
     invocationID: `invocation-${id}`,
+    command: "build",
     startedAt: "2026-01-01T00:00:00Z",
     endedAt: completed.has(id) ? "2026-01-01T00:01:00Z" : null,
     exitCodeName: completed.has(id) ? "SUCCESS" : null,
