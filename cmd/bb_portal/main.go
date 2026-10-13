@@ -22,6 +22,7 @@ import (
 	"github.com/buildbarn/bb-portal/internal/database"
 	"github.com/buildbarn/bb-portal/internal/database/common"
 	"github.com/buildbarn/bb-portal/internal/database/dbcleanupservice"
+	"github.com/buildbarn/bb-portal/internal/database/execlogingest"
 	"github.com/buildbarn/bb-portal/pkg/frontend"
 	"github.com/buildbarn/bb-portal/pkg/grpcweb/blobstoreservice"
 	"github.com/buildbarn/bb-portal/pkg/grpcweb/schedulerservice"
@@ -31,6 +32,7 @@ import (
 	auth_configuration "github.com/buildbarn/bb-storage/pkg/auth/configuration"
 	"github.com/buildbarn/bb-storage/pkg/blobstore"
 	blobstore_configuration "github.com/buildbarn/bb-storage/pkg/blobstore/configuration"
+	"github.com/buildbarn/bb-storage/pkg/cas"
 	"github.com/buildbarn/bb-storage/pkg/clock"
 	"github.com/buildbarn/bb-storage/pkg/digest"
 	"github.com/buildbarn/bb-storage/pkg/global"
@@ -180,6 +182,25 @@ func main() {
 			return util.StatusWrap(err, "Failed to create Blob Access")
 		}
 
+		// Configure the execution log ingestion, if configured
+		var execLogIngestService *execlogingest.Service
+		if configuration.ExecLogIngestServiceConfiguration != nil {
+			var casReader cas.StreamReader
+			if c := blobAccess.ContentAddressableStorage; c != nil {
+				casReader = execlogingest.NewCASReader(c.UnauthorizedChunkStorage, c.UnauthorizedChunkMappingStorage, c.ReadInfo.CDCParametersFetcher)
+			}
+			if execLogIngestService, err = execlogingest.NewService(
+				dbClient,
+				casReader,
+				clock.SystemClock,
+				configuration.ExecLogIngestServiceConfiguration,
+				configuration.GetDatabase().GetCleanupConfiguration().GetInvocationRetention().AsDuration(),
+				tracerProvider,
+			); err != nil {
+				return util.StatusWrap(err, "Failed to create execution log ingestion service")
+			}
+		}
+
 		// Setup http router, if configured
 		var router *http.ServeMux
 		if len(configuration.HttpServers) != 0 {
@@ -289,6 +310,10 @@ func main() {
 			dbCleanupService.StartDbCleanupService(ctx, siblingsGroup)
 		}
 
+		if execLogIngestService != nil {
+			execLogIngestService.Start(dependenciesGroup)
+		}
+
 		lifecycleState.MarkReadyAndWait(siblingsGroup)
 		return nil
 	})
@@ -362,11 +387,13 @@ func createBlobAccess(
 		authorizedChunkMappingStorage := blobstore.NewAuthorizingBlobAccess(casInfo.ChunkMappingStorage, readAuthorizer, putAuthorizer, readAuthorizer)
 
 		blobAccess.ContentAddressableStorage = &blobstoreservice.ContentAddressableStorage{
-			ChunkStorage:              authorizedChunkStorage,
-			ChunkMappingStorage:       authorizedChunkMappingStorage,
-			ReadInfo:                  casInfo.ReadInfo,
-			ReadAuthorizer:            readAuthorizer,
-			PutChunkMappingAuthorizer: putAuthorizer,
+			ChunkStorage:                    authorizedChunkStorage,
+			ChunkMappingStorage:             authorizedChunkMappingStorage,
+			UnauthorizedChunkStorage:        casInfo.ChunkStorage,
+			UnauthorizedChunkMappingStorage: casInfo.ChunkMappingStorage,
+			ReadInfo:                        casInfo.ReadInfo,
+			ReadAuthorizer:                  readAuthorizer,
+			PutChunkMappingAuthorizer:       putAuthorizer,
 		}
 	}
 

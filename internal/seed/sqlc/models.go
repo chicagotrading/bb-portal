@@ -48,6 +48,32 @@ type ActionDatum struct {
 	ActionSummaryActionData pgtype.Int8
 }
 
+type ActionExecution struct {
+	ID                int64
+	Runner            pgtype.Text
+	ExitCode          int32
+	TotalMs           int64
+	QueueMs           int64
+	ExecWallMs        int64
+	FetchMs           int64
+	UploadMs          int64
+	InputBytes        int64
+	InputFiles        int64
+	MemoryPeakBytes   int64
+	StartOffsetMs     pgtype.Int8
+	ActionKeyID       int64
+	ActionVersionID   int64
+	BazelInvocationID int64
+}
+
+type ActionKey struct {
+	ID             int64
+	TargetLabel    string
+	Mnemonic       string
+	PrimaryOutput  string
+	InstanceNameID int64
+}
+
 type ActionSummary struct {
 	ID                                int64
 	ActionsCreated                    pgtype.Int8
@@ -55,6 +81,16 @@ type ActionSummary struct {
 	ActionsExecuted                   pgtype.Int8
 	RemoteCacheHits                   pgtype.Int8
 	MetricsActionSummary              pgtype.Int8
+}
+
+type ActionVersion struct {
+	ID              int64
+	DigestHash      []byte
+	DigestSizeBytes int64
+	Groups          []byte
+	FirstSeenAt     pgtype.Timestamptz
+	LastSeenAt      pgtype.Timestamptz
+	ActionKeyID     int64
 }
 
 type ArtifactMetric struct {
@@ -101,6 +137,7 @@ type BazelInvocation struct {
 	ProcessedEventWorkspaceStatus     bool
 	AuthenticatedUserBazelInvocations pgtype.Int8
 	ProfileID                         pgtype.Int8
+	ExecLogID                         pgtype.Int8
 	BuildInvocations                  pgtype.Int8
 	InstanceNameBazelInvocations      int64
 }
@@ -220,6 +257,24 @@ type EventMetadatum struct {
 	Handled           []byte
 	EventReceivedAt   pgtype.Timestamptz
 	Version           int64
+	BazelInvocationID int64
+}
+
+type ExecLogSummary struct {
+	ID                int64
+	Status            string
+	Error             pgtype.Text
+	Attempts          int32
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	Rev2InstanceName  pgtype.Text
+	DigestFunction    pgtype.Int2
+	SpawnCount        int64
+	CacheHits         int64
+	ExecutedCount     int64
+	ParseMs           int64
+	Bytes             int64
+	SpawnIndex        []byte
 	BazelInvocationID int64
 }
 

@@ -29,11 +29,13 @@ import (
 // specialized consumers such as the HTTP file server read through
 // ReadInfo and apply the authorizer themselves.
 type ContentAddressableStorage struct {
-	ChunkStorage              blobstore.BlobAccess[*chunk.Chunk]
-	ChunkMappingStorage       blobstore.BlobAccess[chunk.Mapping]
-	ReadInfo                  cas.ReadInfo
-	ReadAuthorizer            auth.Authorizer
-	PutChunkMappingAuthorizer auth.Authorizer
+	ChunkStorage                    blobstore.BlobAccess[*chunk.Chunk]
+	ChunkMappingStorage             blobstore.BlobAccess[chunk.Mapping]
+	UnauthorizedChunkStorage        blobstore.BlobAccess[*chunk.Chunk]
+	UnauthorizedChunkMappingStorage blobstore.BlobAccess[chunk.Mapping]
+	ReadInfo                        cas.ReadInfo
+	ReadAuthorizer                  auth.Authorizer
+	PutChunkMappingAuthorizer       auth.Authorizer
 }
 
 // BlobAccess contains the BlobAccessInfo for the ActionCache,
